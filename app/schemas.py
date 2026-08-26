@@ -58,3 +58,29 @@ class AnswerFeedback(BaseModel):
     total_questions: int
     completed: bool
     next_question: QuestionPublic | None
+
+
+class CategoryResult(BaseModel):
+    category: str
+    correct_answers: int
+    total_questions: int
+
+
+class MissedQuestionReview(BaseModel):
+    question_id: int
+    category: str
+    prompt: str
+    submitted_answer: str
+    correct_answer: str
+    explanation: str
+    example: str
+
+
+class SessionResults(BaseModel):
+    session_id: str
+    completed: bool
+    score: int
+    total_questions: int
+    percentage: float
+    categories: list[CategoryResult]
+    missed_questions: list[MissedQuestionReview]

@@ -179,3 +179,91 @@ def test_submit_answer_rejects_wrong_question(
     assert response.json() == {
         "detail": "This is not the current question."
     }
+
+
+def test_results_include_category_and_missed_question_review(
+    client: TestClient,
+) -> None:
+    session_data = client.post(
+        "/sessions",
+        json={"question_count": 1},
+    ).json()
+    question = session_data["current_question"]
+    seed_question = find_seed_question(question["prompt"])
+    incorrect_answer = next(
+        option
+        for option in question["options"]
+        if option != seed_question["correct_answer"]
+    )
+
+    client.post(
+        f"/sessions/{session_data['session_id']}/answers",
+        json={
+            "question_id": question["id"],
+            "answer": incorrect_answer,
+        },
+    )
+
+    response = client.get(
+        f"/sessions/{session_data['session_id']}/results"
+    )
+
+    assert response.status_code == 200
+
+    results = response.json()
+
+    assert results["completed"] is True
+    assert results["score"] == 0
+    assert results["total_questions"] == 1
+    assert results["percentage"] == 0.0
+    assert results["categories"] == [
+        {
+            "category": question["category"],
+            "correct_answers": 0,
+            "total_questions": 1,
+        }
+    ]
+    assert results["missed_questions"] == [
+        {
+            "question_id": question["id"],
+            "category": question["category"],
+            "prompt": question["prompt"],
+            "submitted_answer": incorrect_answer,
+            "correct_answer": seed_question["correct_answer"],
+            "explanation": seed_question["explanation"],
+            "example": seed_question["example"],
+        }
+    ]
+
+
+def test_results_reject_incomplete_session(
+    client: TestClient,
+) -> None:
+    session_data = client.post(
+        "/sessions",
+        json={"question_count": 2},
+    ).json()
+
+    response = client.get(
+        f"/sessions/{session_data['session_id']}/results"
+    )
+
+    assert response.status_code == 409
+    assert response.json() == {
+        "detail": (
+            "Results are available after the session is complete."
+        )
+    }
+
+
+def test_results_return_not_found_for_unknown_session(
+    client: TestClient,
+) -> None:
+    response = client.get(
+        "/sessions/00000000-0000-0000-0000-000000000000/results"
+    )
+
+    assert response.status_code == 404
+    assert response.json() == {
+        "detail": "Practice session not found."
+    }

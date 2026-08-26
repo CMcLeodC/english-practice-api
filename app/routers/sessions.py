@@ -1,14 +1,17 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import func, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from app.database import get_db
 from app.models import PracticeSession, Question, SessionQuestion
 from app.schemas import (
     AnswerFeedback,
     AnswerSubmission,
+    CategoryResult,
+    MissedQuestionReview,
     QuestionPublic,
     SessionCreate,
+    SessionResults,
     SessionStarted,
 )
 
@@ -198,4 +201,97 @@ def submit_answer(
         total_questions=practice_session.total_questions,
         completed=practice_session.completed,
         next_question=next_question,
+    )
+
+
+@router.get(
+    "/{session_id}/results",
+    response_model=SessionResults,
+)
+def get_session_results(
+    session_id: str,
+    database_session: Session = Depends(get_db),
+) -> SessionResults:
+    practice_session = database_session.get(
+        PracticeSession,
+        session_id,
+    )
+
+    if practice_session is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Practice session not found.",
+        )
+
+    if not practice_session.completed:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Results are available after the session is complete.",
+        )
+
+    session_entries = list(
+        database_session.scalars(
+            select(SessionQuestion)
+            .options(selectinload(SessionQuestion.question))
+            .where(
+                SessionQuestion.session_id == practice_session.id
+            )
+            .order_by(SessionQuestion.position)
+        ).all()
+    )
+
+    category_totals: dict[str, dict[str, int]] = {}
+    missed_questions: list[MissedQuestionReview] = []
+
+    for entry in session_entries:
+        question = entry.question
+        category_result = category_totals.setdefault(
+            question.category,
+            {
+                "correct_answers": 0,
+                "total_questions": 0,
+            },
+        )
+
+        category_result["total_questions"] += 1
+
+        if entry.is_correct:
+            category_result["correct_answers"] += 1
+        else:
+            missed_questions.append(
+                MissedQuestionReview(
+                    question_id=question.id,
+                    category=question.category,
+                    prompt=question.prompt,
+                    submitted_answer=entry.submitted_answer or "",
+                    correct_answer=question.correct_answer,
+                    explanation=question.explanation,
+                    example=question.example,
+                )
+            )
+
+    category_results = [
+        CategoryResult(
+            category=category,
+            correct_answers=totals["correct_answers"],
+            total_questions=totals["total_questions"],
+        )
+        for category, totals in category_totals.items()
+    ]
+
+    percentage = round(
+        practice_session.score
+        / practice_session.total_questions
+        * 100,
+        1,
+    )
+
+    return SessionResults(
+        session_id=practice_session.id,
+        completed=practice_session.completed,
+        score=practice_session.score,
+        total_questions=practice_session.total_questions,
+        percentage=percentage,
+        categories=category_results,
+        missed_questions=missed_questions,
     )
