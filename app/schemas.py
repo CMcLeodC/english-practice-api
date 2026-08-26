@@ -84,3 +84,8 @@ class SessionResults(BaseModel):
     percentage: float
     categories: list[CategoryResult]
     missed_questions: list[MissedQuestionReview]
+
+
+class CategoryAvailability(BaseModel):
+    category: str
+    question_count: int
