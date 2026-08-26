@@ -1,4 +1,9 @@
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    field_validator,
+)
 
 
 class SessionCreate(BaseModel):
@@ -26,3 +31,30 @@ class SessionStarted(BaseModel):
     score: int
     question_number: int
     current_question: QuestionPublic
+
+
+class AnswerSubmission(BaseModel):
+    question_id: int = Field(gt=0)
+    answer: str = Field(min_length=1, max_length=200)
+
+    @field_validator("answer")
+    @classmethod
+    def remove_surrounding_whitespace(cls, value: str) -> str:
+        stripped_value = value.strip()
+
+        if not stripped_value:
+            raise ValueError("Answer cannot be empty.")
+
+        return stripped_value
+
+
+class AnswerFeedback(BaseModel):
+    correct: bool
+    correct_answer: str
+    explanation: str
+    example: str
+    score: int
+    answered_questions: int
+    total_questions: int
+    completed: bool
+    next_question: QuestionPublic | None
