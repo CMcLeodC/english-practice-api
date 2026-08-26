@@ -1,5 +1,11 @@
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from pydantic import BaseModel
+
+from app.database import Base, SessionLocal, engine
+from app.seed import seed_questions
 
 
 class HealthResponse(BaseModel):
@@ -7,10 +13,21 @@ class HealthResponse(BaseModel):
     service: str
 
 
+@asynccontextmanager
+async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    Base.metadata.create_all(bind=engine)
+
+    with SessionLocal() as database_session:
+        seed_questions(database_session)
+
+    yield
+
+
 app = FastAPI(
     title="English Practice API",
     description="A backend service for interactive English practice sessions.",
     version="0.1.0",
+    lifespan=lifespan,
 )
 
 
