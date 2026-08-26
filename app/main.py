@@ -5,6 +5,7 @@ from fastapi import FastAPI
 from pydantic import BaseModel
 
 from app.database import Base, SessionLocal, engine
+from app.routers.sessions import router as sessions_router
 from app.seed import seed_questions
 
 
@@ -29,6 +30,8 @@ app = FastAPI(
     version="0.1.0",
     lifespan=lifespan,
 )
+
+app.include_router(sessions_router)
 
 
 @app.get("/", include_in_schema=False)
