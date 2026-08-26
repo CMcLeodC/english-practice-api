@@ -4,7 +4,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from pydantic import BaseModel
 
-from app.database import Base, SessionLocal, engine
+from app.database import SessionLocal
 from app.routers.questions import router as questions_router
 from app.routers.sessions import router as sessions_router
 from app.seed import seed_questions
@@ -17,8 +17,6 @@ class HealthResponse(BaseModel):
 
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
-    Base.metadata.create_all(bind=engine)
-
     with SessionLocal() as database_session:
         seed_questions(database_session)
 
