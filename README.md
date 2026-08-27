@@ -46,6 +46,14 @@ It complements my browser-based teaching tools while focusing specifically on ba
 - Docker
 - Uvicorn
 
+## Live API
+
+- [Interactive API documentation](https://english-practice-api-a8mu.onrender.com/docs)
+- [Health check](https://english-practice-api-a8mu.onrender.com/health)
+
+The API is hosted on Render's free tier, so the first request after a period of inactivity may take longer while the service starts. The current deployment uses SQLite and ephemeral storage, meaning practice-session data can reset when the service restarts or redeploys.
+
+
 ## API Workflow
 
 | Method | Endpoint | Purpose |
